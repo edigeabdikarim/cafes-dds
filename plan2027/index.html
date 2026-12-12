@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Годовой план 2027</title>
+<meta name="claude:search" content="Мини-приложение для годового семейного бюджета: двенадцать месяцев, статьи доходов и расходов, остаток на начало и конец месяца пересчитывается сам. Суммы можно вводить выражениями вроде 1500000+300000, смотреть один месяц или весь год таблицей, менять статьи. Похоже на бюджетную таблицу Google Sheets, сделанную как приложение для Telegram.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:var(--tg-theme-bg-color,light-dark(#ffffff,#1a1a19));
+--ink:var(--tg-theme-text-color,light-dark(#111111,#f2f2ef));
+--hint:var(--tg-theme-hint-color,light-dark(#64645f,#a2a29c));
+--plane:var(--tg-theme-secondary-bg-color,light-dark(#ececE8,#262624));
+--line:light-dark(#d2d2cd,#3a3a37);
+--acc:#ffe600;--neg:light-dark(#c4221f,#ff6b62)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;max-width:720px;margin:0 auto}
+h1{font-size:32px;line-height:1.05;font-weight:700;margin:0;flex:1;letter-spacing:-.01em}
+.yr{display:flex;align-items:center;gap:2px}
+.yr button,.ic{width:44px;height:44px;border-radius:12px;font-size:20px;display:grid;place-items:center}
+.yr button:active,.ic:active{background:var(--plane)}
+#undo{font-size:15px;width:auto;padding:0 12px;background:var(--plane);border-radius:12px;height:40px}
+.band{background:var(--acc);color:#111}
+.band .wrap{padding-top:16px;padding-bottom:14px}
+.lbl{font-size:14px;opacity:.75}
+.big{font-size:40px;line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.big.neg{color:#b3140f}
+.row2{display:flex;gap:20px;margin-top:6px;font-size:15px;flex-wrap:wrap}
+.row2 b{font-variant-numeric:tabular-nums}
+#chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:120px;margin-top:14px;position:relative}
+#chart button{position:relative;height:100%;border-radius:6px}
+#chart button.on{background:rgba(0,0,0,.09)}
+#chart i{position:absolute;left:18%;right:18%;background:#111;border-radius:3px;min-height:2px}
+#chart i.n{background:#b3140f}
+#chart s{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:12px;text-decoration:none;opacity:.75}
+#zero{position:absolute;left:0;right:0;height:1px;background:rgba(0,0,0,.35);pointer-events:none}
+.band .cap{height:22px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:6px;padding-top:8px;padding-bottom:8px}
+nav button{flex:1;height:44px;border-radius:12px;font-weight:500;color:var(--hint)}
+nav button.on{background:var(--ink);color:var(--bg)}
+.months{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scroll-snap-type:x proximity;scrollbar-width:none}
+.months::-webkit-scrollbar{display:none}
+.months button{flex:none;scroll-snap-align:center;min-width:56px;height:52px;border-radius:12px;background:var(--plane);font-weight:500;font-size:15px;position:relative}
+.months button.on{background:var(--ink);color:var(--bg)}
+.months button.neg::after{content:"";position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--neg)}
+h2{font-size:20px;margin:22px 0 6px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+h2 span{font-variant-numeric:tabular-nums;font-size:17px}
+.card{background:var(--plane);border-radius:14px;padding:12px 14px;margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.card b{font-size:22px;font-variant-numeric:tabular-nums}
+.card.end b{font-size:28px}
+.neg,.card b.neg,td.neg{color:var(--neg)}
+.li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46%);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.li label{font-size:16px;overflow-wrap:anywhere}
+.li input{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
+.li input:focus{border-color:var(--ink);outline:none}
+.li input.bad{border-color:var(--neg)}
+.li small{grid-column:2;text-align:right;color:var(--hint);font-size:13px;margin-top:-6px;font-variant-numeric:tabular-nums}
+.li small:empty{display:none}
+.btn{display:block;width:100%;height:48px;border-radius:12px;background:var(--plane);font-weight:500;margin-top:14px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.warn{color:var(--neg)}
+.note{color:var(--hint);font-size:14px;margin:10px 0}
+.scroll{overflow-x:auto;margin:12px -16px 0;padding:0 16px}
+table{border-collapse:separate;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;white-space:nowrap;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{position:sticky;left:0;background:var(--bg);text-align:left;max-width:150px;overflow:hidden;text-overflow:ellipsis;z-index:1;border-right:1px solid var(--line)}
+thead th{color:var(--hint);font-weight:500}
+tr.sec td{font-weight:700;background:var(--plane)}
+tr.sec td:first-child{background:var(--plane)}
+tr.tot td{font-weight:700}
+td.cl{cursor:pointer}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px 64px;gap:4px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.ed input,.add input,.start input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+.ed button{height:44px;border-radius:10px;background:var(--plane)}
+.ed button.del{font-size:14px;color:var(--neg)}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:8px}
+.add button{padding:0 16px;height:44px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:500}
+#status{font-size:13px;color:var(--hint);padding:18px 0 28px;text-align:center}
+textarea{width:100%;height:140px;margin-top:10px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>План <span id="yrT">2027</span></h1>
+  <button id="undo" hidden>Отменить</button>
+  <div class="yr"><button id="yPrev" aria-label="Предыдущий год">‹</button><button id="yNext" aria-label="Следующий год">›</button></div>
+</header>
+<section class="band">
+  <div class="wrap">
+    <div class="lbl">Остаток на конец года</div>
+    <div class="big" id="sEnd">₸0</div>
+    <div class="row2"><span>Доходы <b id="sInc">₸0</b></span><span>Расходы <b id="sExp">₸0</b></span></div>
+    <div id="chart" aria-label="Остаток на конец каждого месяца"></div>
+    <div class="cap"></div>
+  </div>
+</section>
+<nav><div class="wrap">
+  <button data-v="m" class="on">Месяц</button><button data-v="y">Год</button><button data-v="s">Статьи</button>
+</div></nav>
+<main class="wrap">
+  <section id="vm"></section>
+  <section id="vy" hidden></section>
+  <section id="vs" hidden></section>
+  <div id="status"></div>
+</main>
+<script>
+{
+const MS=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const MSS=['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
+const TPL={start:'',
+ inc:['Зарплата 1','Зарплата 2','Запас','Квартиранты','Кассовый разрыв'].map((n,i)=>({i:'i'+(i+1),n})),
+ exp:['Покупка квартиры','Комиссия','Налоги','Ипотека','Кредит','Учеба','Медицина','Кредит за поездку и Велик','Аренда','Ребёнок','Жизнь'].map((n,i)=>({i:'e'+(i+1),n}))};
+
+const tg=window.Telegram&&window.Telegram.WebApp;
+const inTg=!!(tg&&tg.initData);
+const cloud=inTg&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.9')?tg.CloudStorage:null;
+if(inTg){try{tg.ready();tg.expand();tg.disableVerticalSwipes&&tg.disableVerticalSwipes()}catch(e){}}
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const parse=s=>{try{return s?JSON.parse(s):null}catch(e){return null}};
+
+const store={
+  get(keys){
+    if(cloud)return new Promise(r=>cloud.getItems(keys,(e,v)=>r(e?{}:(v||{}))));
+    const o={};keys.forEach(k=>{try{o[k]=localStorage.getItem('gp_'+k)||''}catch(e){o[k]=''}});return Promise.resolve(o);
+  },
+  set(k,v){
+    if(cloud){cloud.setItem(k,v,e=>status(e?'Не удалось сохранить, попробую ещё раз при следующем изменении':'Сохранено в вашем Telegram'));}
+    else{try{localStorage.setItem('gp_'+k,v);status('Предпросмотр: данные сохраняются только в этом браузере')}catch(e){status('Предпросмотр: сохранение в этом окне недоступно')}}
+  }
+};
+function status(t){$('#status').textContent=t}
+
+// безопасный калькулятор: цифры, + - * / ( ), можно начать с =
+function ev(src){
+  let x=String(src==null?'':src).replace(/[\s  ₸]/g,'').replace(/,/g,'.').replace(/^=/,'').replace(/[x×х]/g,'*');
+  if(!x)return 0;
+  let i=0;
+  const F=()=>{
+    if(x[i]==='-'){i++;return -F()} if(x[i]==='+'){i++;return F()}
+    if(x[i]==='('){i++;const v=E();if(x[i]!==')')throw 0;i++;return v}
+    const m=/^(\d+\.?\d*|\.\d+)/.exec(x.slice(i));if(!m)throw 0;i+=m[0].length;return parseFloat(m[0]);
+  };
+  const T=()=>{let v=F();while(x[i]==='*'||x[i]==='/'){const o=x[i++],f=F();v=o==='*'?v*f:(f?v/f:NaN)}return v};
+  const E=()=>{let v=T();while(x[i]==='+'||x[i]==='-'){const o=x[i++],t=T();v=o==='+'?v+t:v-t}return v};
+  try{const v=E();return i===x.length&&isFinite(v)?v:NaN}catch(e){return NaN}
+}
+const n0=v=>isNaN(v)?0:v;
+const fmt=v=>(v<0?'−':'')+'₸'+Math.round(Math.abs(v)).toLocaleString('ru-RU');
+
+let Y=null,cur=new Date().getFullYear()>=2027?new Date().getFullYear():2027,mo=0,view='m',C=null;
+const undoStack=[];
+const dirty=new Set();let tmr=null;
+const keyC=y=>'y'+y+'c',keyM=(y,m)=>'y'+y+'m'+(m+1);
+function mark(k){dirty.add(k);clearTimeout(tmr);tmr=setTimeout(flush,600)}
+function flush(){clearTimeout(tmr);for(const k of dirty){
+  if(!Y)break; const v=k.endsWith('c')?Y.cfg:Y.m[+k.split('m')[1]-1]; store.set(k,JSON.stringify(v));}
+  dirty.clear()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+
+async function loadYear(y){
+  flush();
+  const keys=[keyC(y),...MS.map((_,m)=>keyM(y,m))];
+  const v=await store.get(keys);
+  let cfg=parse(v[keys[0]]),fresh=!cfg;
+  if(!cfg){
+    const p=parse((await store.get([keyC(y-1)]))[keyC(y-1)]);
+    cfg=p?{start:'',inc:p.inc,exp:p.exp}:JSON.parse(JSON.stringify(TPL));
+  }
+  Y={year:y,cfg,m:keys.slice(1).map(k=>parse(v[k])||{})};
+  undoStack.length=0;
+  if(fresh)mark(keyC(y));
+  status(cloud?'Данные хранятся в вашем Telegram':'Предпросмотр: данные сохраняются только в этом браузере');
+  renderAll();
+}
+
+function calc(){
+  const r={start:[],inc:[],exp:[],end:[],row:{},bad:{}};
+  let s=n0(ev(Y.cfg.start));
+  for(let m=0;m<12;m++){
+    let a=0,b=0;const vals=Y.m[m];
+    for(const c of Y.cfg.inc){const v=ev(vals[c.i]);a+=n0(v);r.row[c.i]=(r.row[c.i]||0)+n0(v)}
+    for(const c of Y.cfg.exp){const v=ev(vals[c.i]);b+=n0(v);r.row[c.i]=(r.row[c.i]||0)+n0(v)}
+    r.start[m]=s;r.inc[m]=a;r.exp[m]=b;s=s+a-b;r.end[m]=s;
+  }
+  r.tInc=r.inc.reduce((p,q)=>p+q,0);r.tExp=r.exp.reduce((p,q)=>p+q,0);
+  return r;
+}
+
+function snap(){undoStack.push(JSON.stringify({cfg:Y.cfg,m:Y.m}));if(undoStack.length>50)undoStack.shift();$('#undo').hidden=false}
+$('#undo').onclick=()=>{const s=undoStack.pop();if(!s)return;const o=JSON.parse(s);Y.cfg=o.cfg;Y.m=o.m;
+  mark(keyC(Y.year));Y.m.forEach((_,m)=>mark(keyM(Y.year,m)));$('#undo').hidden=!undoStack.length;renderAll()};
+
+function renderSummary(){
+  C=calc();
+  $('#yrT').textContent=Y.year;
+  const e=$('#sEnd');e.textContent=fmt(C.end[11]);e.classList.toggle('neg',C.end[11]<0);
+  $('#sInc').textContent=fmt(C.tInc);$('#sExp').textContent=fmt(C.tExp);
+  const pos=Math.max(0,...C.end),neg=Math.max(0,...C.end.map(v=>-v)),tot=(pos+neg)||1,z=pos/tot;
+  $('#chart').innerHTML=C.end.map((v,m)=>{
+    const h=Math.abs(v)/tot*100;
+    const st=v>=0?`bottom:${(1-z)*100}%;height:${h}%`:`top:${z*100}%;height:${h}%`;
+    return `<button data-m="${m}" class="${m===mo&&view==='m'?'on':''}" aria-label="${MS[m]}: ${fmt(v)}"><i class="${v<0?'n':''}" style="${st}"></i><s>${MSS[m][0]}</s></button>`;
+  }).join('')+`<div id="zero" style="top:${z*100}%"></div>`;
+  document.querySelectorAll('.months button').forEach(b=>b.classList.toggle('neg',C.end[+b.dataset.m]<0));
+}
+$('#chart').onclick=e=>{const b=e.target.closest('button');if(b){mo=+b.dataset.m;setView('m')}};
+
+function rowHtml(c){
+  const raw=Y.m[mo][c.i]||'';const v=ev(raw);
+  const hint=raw&&/[+\-*/()]/.test(raw.replace(/^[=-]/,''))&&!isNaN(v)?'= '+fmt(v):'';
+  return `<div class="li"><label for="f_${c.i}">${esc(c.n)}</label><input id="f_${c.i}" data-i="${c.i}" inputmode="tel" autocomplete="off" value="${esc(raw)}" class="${isNaN(v)?'bad':''}" placeholder="0"><small id="h_${c.i}">${isNaN(v)?'не понял выражение':hint}</small></div>`;
+}
+function renderMonth(){
+  const prev=mo?MSS[mo-1]:'';
+  $('#vm').innerHTML=`
+  <div class="months">${MSS.map((n,m)=>`<button data-m="${m}" class="${m===mo?'on':''}">${n}</button>`).join('')}</div>
+  ${mo===0?`<div class="li start" style="border:0"><label for="fStart"><b>Остаток на начало</b><br><span class="note">с чего начинаете ${Y.year} год</span></label><input id="fStart" inputmode="tel" autocomplete="off" value="${esc(Y.cfg.start||'')}" placeholder="0"><small id="hStart"></small></div>`
+   :`<div class="card"><span>Остаток на начало<br><span class="note">перенесён с конца: ${MS[mo-1].toLowerCase()}</span></span><b id="mStart"></b></div>`}
+  <h2>Доходы <span id="mInc"></span></h2>${Y.cfg.inc.map(rowHtml).join('')}
+  <h2>Расходы <span id="mExp"></span></h2>${Y.cfg.exp.map(rowHtml).join('')}
+  <div class="card end"><span>Остаток на конец<br><span class="note">${MS[mo].toLowerCase()} ${Y.year}</span></span><b id="mEnd"></b></div>
+  ${mo?`<button class="btn" id="fill">Заполнить пустые как в прошлом месяце (${prev})</button>`:''}
+  <p class="note">Суммы можно писать выражением, как в таблице: 1500000+300000+200000.</p>`;
+  const mb=$('#vm .months button.on');if(mb)mb.scrollIntoView({inline:'center',block:'nearest'});
+  renderMonthNums();
+}
+function renderMonthNums(){
+  renderSummary();
+  const s=$('#mStart');if(s){s.textContent=fmt(C.start[mo]);s.classList.toggle('neg',C.start[mo]<0)}
+  $('#mInc').textContent=fmt(C.inc[mo]);$('#mExp').textContent=fmt(C.exp[mo]);
+  const e=$('#mEnd');e.textContent=fmt(C.end[mo]);e.classList.toggle('neg',C.end[mo]<0);
+}
+$('#vm').addEventListener('click',e=>{
+  const b=e.target.closest('.months button');if(b){flush();mo=+b.dataset.m;renderMonth();return}
+  if(e.target.id==='fill'){snap();const p=Y.m[mo-1],c=Y.m[mo];let n=0;
+    for(const x of [...Y.cfg.inc,...Y.cfg.exp])if(!c[x.i]&&p[x.i]){c[x.i]=p[x.i];n++}
+    mark(keyM(Y.year,mo));renderMonth();try{tg&&tg.HapticFeedback&&tg.HapticFeedback.notificationOccurred('success')}catch(_){}}
+});
+$('#vm').addEventListener('focusin',e=>{if(e.target.tagName==='INPUT')snap()});
+$('#vm').addEventListener('input',e=>{
+  const t=e.target;if(t.tagName!=='INPUT')return;
+  if(t.id==='fStart'){Y.cfg.start=t.value;mark(keyC(Y.year));const v=ev(t.value);t.classList.toggle('bad',isNaN(v));
+    $('#hStart').textContent=isNaN(v)?'не понял выражение':'';renderMonthNums();return}
+  const id=t.dataset.i;if(t.value)Y.m[mo][id]=t.value;else delete Y.m[mo][id];
+  mark(keyM(Y.year,mo));
+  const v=ev(t.value);t.classList.toggle('bad',isNaN(v));
+  $('#h_'+id).textContent=isNaN(v)?'не понял выражение':(t.value&&/[+\-*/()]/.test(t.value.replace(/^[=-]/,''))?'= '+fmt(v):'');
+  renderMonthNums();
+});
+$('#vm').addEventListener('focusout',e=>{if(e.target.tagName==='INPUT'){
+  const top=undoStack[undoStack.length-1];if(top===JSON.stringify({cfg:Y.cfg,m:Y.m})){undoStack.pop();$('#undo').hidden=!undoStack.length}}});
+
+function renderYear(){
+  renderSummary();
+  const cell=(v,m,cls='')=>`<td class="cl ${v<0?'neg':''} ${cls}" data-m="${m}">${v?fmt(v):''}</td>`;
+  const line=(c)=>`<tr><td title="${esc(c.n)}">${esc(c.n)}</td>${MSS.map((_,m)=>cell(n0(ev(Y.m[m][c.i])),m)).join('')}<td>${C.row[c.i]?fmt(C.row[c.i]):''}</td></tr>`;
+  $('#vy').innerHTML=`<div class="scroll"><table>
+  <thead><tr><th>${Y.year}</th>${MSS.map(n=>`<th>${n}</th>`).join('')}<th>Итого</th></tr></thead><tbody>
+  <tr class="tot"><td>Остаток на начало</td>${C.start.map((v,m)=>cell(v,m)).join('')}<td></td></tr>
+  <tr class="sec"><td>Доходы</td>${C.inc.map((v,m)=>cell(v,m)).join('')}<td>${fmt(C.tInc)}</td></tr>
+  ${Y.cfg.inc.map(line).join('')}
+  <tr class="sec"><td>Расходы</td>${C.exp.map((v,m)=>cell(v,m)).join('')}<td>${fmt(C.tExp)}</td></tr>
+  ${Y.cfg.exp.map(line).join('')}
+  <tr class="tot"><td>Остаток на конец</td>${C.end.map((v,m)=>cell(v,m)).join('')}<td class="${C.tInc-C.tExp<0?'neg':''}">${fmt(C.tInc-C.tExp)}</td></tr>
+  </tbody></table></div>
+  <p class="note">Нажмите на ячейку, чтобы открыть этот месяц. «Итого» в последней строке: доходы минус расходы за год.</p>`;
+}
+$('#vy').addEventListener('click',e=>{const td=e.target.closest('td.cl');if(td){mo=+td.dataset.m;setView('m')}});
+
+function renderItems(){
+  renderSummary();
+  const list=(k,title)=>`<h2>${title}</h2>${Y.cfg[k].map((c,j)=>`<div class="ed"><input data-k="${k}" data-j="${j}" value="${esc(c.n)}" aria-label="Название статьи"><button data-a="up" data-k="${k}" data-j="${j}" aria-label="Выше" ${j?'':'disabled'}>↑</button><button data-a="dn" data-k="${k}" data-j="${j}" aria-label="Ниже" ${j<Y.cfg[k].length-1?'':'disabled'}>↓</button><button class="del" data-a="del" data-k="${k}" data-j="${j}">Убрать</button></div>`).join('')}
+  <form class="add" data-k="${k}"><input placeholder="Новая статья" aria-label="Новая статья"><button>Добавить</button></form>`;
+  $('#vs').innerHTML=`${list('inc','Доходы')}${list('exp','Расходы')}
+  <p class="note">Переименование не трогает суммы. «Убрать» удаляет статью и её суммы за весь ${Y.year} год, нажмите дважды.</p>
+  <button class="btn pri" id="copy">Скопировать год для Google Таблиц</button>
+  <textarea id="tsv" hidden readonly></textarea>
+  <button class="btn warn" id="wipe">Очистить все суммы ${Y.year} года</button>`;
+}
+function twoTap(b,label,fn){if(b.dataset.arm){fn();return}b.dataset.arm=1;const t=b.textContent;b.textContent=label;setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent=t}},3000)}
+$('#vs').addEventListener('input',e=>{const t=e.target;if(t.dataset.k&&t.dataset.j!=null){Y.cfg[t.dataset.k][+t.dataset.j].n=t.value;mark(keyC(Y.year));}});
+$('#vs').addEventListener('focusin',e=>{if(e.target.dataset.j!=null)snap()});
+$('#vs').addEventListener('submit',e=>{e.preventDefault();const f=e.target,inp=f.querySelector('input'),n=inp.value.trim();if(!n)return;
+  snap();const k=f.dataset.k,p=k==='inc'?'i':'e';let i=1;const ids=new Set([...Y.cfg.inc,...Y.cfg.exp].map(c=>c.i));while(ids.has(p+i))i++;
+  Y.cfg[k].push({i:p+i,n});mark(keyC(Y.year));renderItems();});
+$('#vs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.a){const k=b.dataset.k,j=+b.dataset.j,a=Y.cfg[k];
+    if(b.dataset.a==='del'){twoTap(b,'Точно?',()=>{snap();const[c]=a.splice(j,1);Y.m.forEach((mm,m)=>{if(c.i in mm){delete mm[c.i];mark(keyM(Y.year,m))}});mark(keyC(Y.year));renderItems()});return}
+    const t=b.dataset.a==='up'?j-1:j+1;if(t<0||t>=a.length)return;snap();[a[j],a[t]]=[a[t],a[j]];mark(keyC(Y.year));renderItems();return}
+  if(b.id==='copy'){const r=calc(),L=[];const num=v=>Math.round(v);
+    L.push(['Статья',...MS,'Итого'].join('\t'));
+    L.push(['Остаток на начало',...r.start.map(num),''].join('\t'));
+    L.push(['Доходы',...r.inc.map(num),num(r.tInc)].join('\t'));
+    Y.cfg.inc.forEach(c=>L.push([c.n,...MS.map((_,m)=>num(n0(ev(Y.m[m][c.i])))),num(r.row[c.i]||0)].join('\t')));
+    L.push(['Расходы',...r.exp.map(num),num(r.tExp)].join('\t'));
+    Y.cfg.exp.forEach(c=>L.push([c.n,...MS.map((_,m)=>num(n0(ev(Y.m[m][c.i])))),num(r.row[c.i]||0)].join('\t')));
+    L.push(['Остаток на конец',...r.end.map(num),''].join('\t'));
+    const txt=L.join('\n'),ta=$('#tsv');
+    const show=()=>{ta.hidden=false;ta.value=txt;ta.select();b.textContent='Выделите текст ниже и скопируйте'};
+    try{navigator.clipboard.writeText(txt).then(()=>{b.textContent='Скопировано, вставьте в таблицу'},show)}catch(_){show()}
+    return}
+  if(b.id==='wipe'){twoTap(b,'Нажмите ещё раз, чтобы очистить',()=>{snap();Y.m=Y.m.map(()=>({}));Y.cfg.start='';Y.m.forEach((_,m)=>mark(keyM(Y.year,m)));mark(keyC(Y.year));renderItems()})}
+});
+
+function setView(v){view=v;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $('#vm').hidden=v!=='m';$('#vy').hidden=v!=='y';$('#vs').hidden=v!=='s';flush();
+  if(v==='m')renderMonth();else if(v==='y')renderYear();else renderItems();
+  try{localStorage.setItem('gp_view',v)}catch(_){}}
+function renderAll(){setView(view)}
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)};
+$('#yPrev').onclick=()=>{if(cur>2024){cur--;loadYear(cur)}};
+$('#yNext').onclick=()=>{if(cur<2040){cur++;loadYear(cur)}};
+
+try{const v=localStorage.getItem('gp_view');if(v)view=v}catch(_){}
+cur=2027;
+loadYear(cur);
+}
+</script>
+</body>
+</html>
